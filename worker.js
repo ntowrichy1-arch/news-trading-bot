@@ -296,7 +296,7 @@ async function sendUpcomingNewsAlerts(env) {
 
       // Replace this with the Telegram chat ID automatically
       // from the first chat that has used the bot.
-      const chatId = env.NEWS_CHAT_ID;
+      const chatId = 5753327795;
 
       if (!chatId) continue;
 
