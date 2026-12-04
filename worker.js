@@ -19,8 +19,7 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    // Scheduled news alerts will be added after the
-    // question/answer system is working.
+    ctx.waitUntil(sendUpcomingNewsAlerts(env));
   }
 };
 
@@ -246,6 +245,74 @@ function formatNews(events, title) {
   }
 
   return output.trim();
+}
+
+async function sendUpcomingNewsAlerts(env) {
+  const events = await getNews(7, "");
+
+  const now = Date.now();
+
+  for (const e of events) {
+    const eventTime = e.ts * 1000;
+    const minutesUntil = (eventTime - now) / 60000;
+
+    // Alert once during the 30-minute window.
+    if (minutesUntil > 25 && minutesUntil <= 30) {
+      const cacheKey = new Request(
+        `https://news-alert-cache.local/${e.ts}-${e.currency}-${encodeURIComponent(e.title)}`
+      );
+
+      const cached = await caches.default.match(cacheKey);
+
+      if (cached) continue;
+
+      const time = new Intl.DateTimeFormat(
+        "en-GB",
+        {
+          timeZone: "Africa/Accra",
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }
+      ).format(new Date(e.time));
+
+      const message =
+        `🚨 NEWS ALERT — 30 MINUTES\\n\\n` +
+        `🔴 ${e.currency} — ${e.title}\\n` +
+        `⏰ ${time} Ghana time\\n`;
+
+      const details = [];
+
+      if (e.forecast) details.push(`📊 Forecast: ${e.forecast}`);
+      if (e.previous) details.push(`📉 Previous: ${e.previous}`);
+
+      const finalMessage =
+        message +
+        (details.length ? details.join("\\n") + "\\n" : "") +
+        `\\n🔥 HIGH IMPACT`;
+
+      // Replace this with the Telegram chat ID automatically
+      // from the first chat that has used the bot.
+      const chatId = env.NEWS_CHAT_ID;
+
+      if (!chatId) continue;
+
+      await sendTelegram(
+        chatId,
+        finalMessage,
+        env
+      );
+
+      await caches.default.put(
+        cacheKey,
+        new Response("sent"),
+        { expirationTtl: 86400 }
+      );
+    }
+  }
 }
 
 async function sendTelegram(
